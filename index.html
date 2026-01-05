@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Para mi reina hermosa ❤️</title>
+  <style>
+    body { text-align: center; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #fff0f3; margin: 30px; }
+    canvas { border: 5px solid #ff4d6d; background: #ffffff; display: block; margin: 20px auto; border-radius: 15px; box-shadow: 0 10px 30px rgba(255,77,109,0.2); }
+    h1 { color: #c9184a; text-shadow: 1px 1px 2px rgba(0,0,0,0.1); }
+    .instrucciones { color: #590d22; font-weight: bold; }
+    .hud { color: #590d22; font-weight: 600; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Para mi persona favorita ❤️</h1>
+  <p class="instrucciones">Usa las FLECHAS para moverte y ESPACIO para saltar. <br> ¡Recolecta todo lo que te gusta!</p>
+  <canvas id="gameCanvas" width="800" height="500"></canvas>
+  <div class="hud" id="hud"></div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const hud = document.getElementById('hud');
+
+    const gravity = 0.7;
+
+    const player = {
+      x: 50,
+      y: 400,
+      width: 36,
+      height: 36,
+      dy: 0,
+      speed: 5.5,
+      jumpPower: -14,
+      grounded: false,
+      color: '#ff4d6d'
+    };
+
+    const keys = {};
+
+    const items = [
+      { x: 150, y: 340, icon: '🍕', label: 'Pizza', collected: false },
+      { x: 300, y: 240, icon: '🍔', label: 'Hamburguesa', collected: false },
+      { x: 450, y: 140, icon: '🍜', label: 'Sopa China', collected: false },
+      { x: 600, y: 340, icon: '🥩', label: 'Bistec', collected: false },
+      { x: 720, y: 60,  icon: '🍹', label: 'Chicha de Saril', collected: false },
+      { x: 50,  y: 110, icon: '✍️', label: 'Escribir', collected: false },
+      { x: 250, y: 40,  icon: '📚', label: 'Leer', collected: false },
+      { x: 550, y: 260, icon: '🎬', label: 'Pelis', collected: false },
+      { x: 700, y: 210, icon: '🌸', label: 'Flores', collected: false },
+      { x: 100, y: 210, icon: '🍫', label: 'Chocolates', collected: false },
+      { x: 400, y: 360, icon: '❤️', label: 'Corazón', collected: false }
+    ];
+
+    const platforms = [
+      { x: 0,   y: 450, w: 800, h: 50 }, // suelo
+      { x: 100, y: 330, w: 150, h: 15 },
+      { x: 350, y: 250, w: 150, h: 15 },
+      { x: 600, y: 350, w: 150, h: 15 },
+      { x: 500, y: 150, w: 150, h: 15 },
+      { x: 200, y: 130, w: 150, h: 15 },
+      { x: 50,  y: 210, w: 80,  h: 15 }
+    ];
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Space') e.preventDefault();
+    });
+    window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+    function rectsOverlap(a, b) {
+      return a.x < b.x + b.w && a.x + a.width > b.x && a.y < b.y + b.h && a.y + a.height > b.y;
+    }
+
+    function updatePlayer() {
+      // Horizontal movement
+      if (keys['ArrowLeft']) player.x -= player.speed;
+      if (keys['ArrowRight']) player.x += player.speed;
+
+      // Jump
+      if (keys['Space'] && player.grounded) {
+        player.dy = player.jumpPower;
+        player.grounded = false;
+      }
+
+      // Apply gravity
+      player.dy += gravity;
+      player.y += player.dy;
+      player.grounded = false;
+
+      // Keep inside canvas horizontally
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+      // Platform collisions (simple, robust)
+      for (const p of platforms) {
+        const plat = { x: p.x, y: p.y, w: p.w, h: p.h };
+        if (player.x < plat.x + plat.w && player.x + player.width > plat.x) {
+          // Only check vertical overlap when horizontally aligned
+          if (player.y + player.height > plat.y && player.y + player.height - player.dy <= plat.y) {
+            // Land on platform
+            player.y = plat.y - player.height;
+            player.dy = 0;
+            player.grounded = true;
+          }
+        }
+      }
+
+      // Floor safety
+      if (player.y + player.height > canvas.height) {
+        player.y = canvas.height - player.height;
+        player.dy = 0;
+        player.grounded = true;
+      }
+
+      // Check item collection
+      for (const it of items) {
+        if (!it.collected) {
+          const itemRect = { x: it.x - 12, y: it.y - 12, w: 24, h: 24 };
+          if (player.x < itemRect.x + itemRect.w && player.x + player.width > itemRect.x && player.y < itemRect.y + itemRect.h && player.y + player.height > itemRect.y) {
+            it.collected = true;
+          }
+        }
+      }
+    }
+
+    function drawRoundedRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function draw() {
+      // Clear
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw platforms
+      ctx.fillStyle = '#ffe6ec';
+      for (const p of platforms) {
+        ctx.fillStyle = '#ffd9e1';
+        drawRoundedRect(p.x, p.y, p.w, p.h, 6);
+      }
+
+      // Draw items
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '26px serif';
+      for (const it of items) {
+        if (!it.collected) {
+          ctx.fillText(it.icon, it.x, it.y);
+        }
+      }
+
+      // Draw player (simple rounded square)
+      ctx.fillStyle = player.color;
+      ctx.fillRect(player.x, player.y, player.width, player.height);
+      ctx.fillStyle = '#fff';
+      ctx.font = '18px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('😊', player.x + player.width / 2, player.y + player.height / 2 + 1);
+
+      // HUD: collected count and list
+      const collected = items.filter(i => i.collected);
+      hud.innerHTML = `Recolectados: ${collected.length} / ${items.length} &nbsp; ${collected.map(c => c.icon).join(' ')}`;
+
+      if (collected.length === items.length) {
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(canvas.width/2 - 220, canvas.height/2 - 50, 440, 100);
+        ctx.fillStyle = '#c9184a';
+        ctx.font = '28px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('¡Felicidades! Recolectaste todo ❤️', canvas.width/2, canvas.height/2 + 8);
+      }
+    }
+
+    function loop() {
+      updatePlayer();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // Start
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
